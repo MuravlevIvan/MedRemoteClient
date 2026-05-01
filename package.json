@@ -1,0 +1,54 @@
+{
+  "name": "booking-app",
+  "version": "1.0.0",
+  "description": "Desktop Booking Application",
+  "author": "Your Name",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.yourcompany.bookingapp",
+    "productName": "BookingApp",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "input.html",
+      "dist/booking-server.exe",
+      "static/**",
+      "booking.db"
+    ],
+    "extraResources": [
+      {
+        "from": "dist/booking-server.exe",
+        "to": "server/booking-server.exe"
+      }
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ],
+      "category": "Office"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

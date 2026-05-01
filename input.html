@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Настройка подключения</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f7fb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 2rem;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+      width: 360px;
+    }
+    h2 {
+      margin-top: 0;
+      text-align: center;
+      color: #1e293b;
+    }
+    label {
+      display: block;
+      margin: 0.75rem 0 0.25rem;
+      font-weight: 500;
+      color: #334155;
+    }
+    input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    button {
+      margin-top: 1.5rem;
+      width: 100%;
+      padding: 10px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      background: #2563eb;
+    }
+    .error {
+      color: #dc2626;
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+      text-align: center;
+    }
+    .debug {
+      font-size: 0.7rem;
+      color: #6b7280;
+      margin-top: 1rem;
+      padding: 0.5rem;
+      background: #f3f4f6;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>Подключение к серверу</h2>
+  <label>IP-адрес:</label>
+  <input type="text" id="ipInput" placeholder="192.168.1.51">
+  <label>Порт:</label>
+  <input type="text" id="portInput" placeholder="5000">
+  <button id="connectBtn">Подключиться</button>
+  <div id="errorMsg" class="error"></div>
+  <div id="debugInfo" class="debug"></div>
+</div>
+<script>
+  const ipInput = document.getElementById('ipInput');
+  const portInput = document.getElementById('portInput');
+  const connectBtn = document.getElementById('connectBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const debugInfo = document.getElementById('debugInfo');
+
+  // Надёжный парсинг URL
+  function parseServerUrl(url) {
+    try {
+      // Добавляем http:// если схема отсутствует
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'http://' + url;
+      }
+      const urlObj = new URL(url);
+      let host = urlObj.hostname;
+      let port = urlObj.port;
+      if (!port) {
+        port = urlObj.protocol === 'https:' ? '443' : '80';
+      }
+      return { ip: host, port: port };
+    } catch (e) {
+      console.error('Ошибка парсинга URL:', e);
+      return null;
+    }
+  }
+
+  // Загрузка сохранённого адреса
+  async function loadSavedAddress() {
+    try {
+      const savedUrl = await window.electronAPI.getSavedServerAddress();
+      debugInfo.textContent = `Загружено из хранилища: ${savedUrl || '(нет данных)'}`;
+      console.log('[DEBUG] savedUrl:', savedUrl);
+
+      if (savedUrl) {
+        const parsed = parseServerUrl(savedUrl);
+        console.log('[DEBUG] parsed:', parsed);
+        if (parsed && parsed.ip) {
+          ipInput.value = parsed.ip;
+          portInput.value = parsed.port;
+          debugInfo.textContent += ` → установлены IP: ${parsed.ip}, порт: ${parsed.port}`;
+        } else {
+          debugInfo.textContent += ` → ошибка парсинга, используем значения по умолчанию`;
+          ipInput.value = '192.168.1.51';
+          portInput.value = '5000';
+        }
+      } else {
+        ipInput.value = '192.168.1.51';
+        portInput.value = '5000';
+      }
+    } catch (err) {
+      console.error('Ошибка загрузки настроек:', err);
+      debugInfo.textContent = `Ошибка: ${err.message}`;
+    }
+  }
+
+  function validateAndSubmit() {
+    let ip = ipInput.value.trim();
+    let port = portInput.value.trim();
+
+    const ipPattern = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+    if (!ipPattern.test(ip)) {
+      errorMsg.textContent = 'Неверный формат IP-адреса';
+      return;
+    }
+    if (!port) port = '5000';
+    const portNum = parseInt(port, 10);
+    if (isNaN(portNum) || portNum < 1 || portNum > 65535) {
+      errorMsg.textContent = 'Порт должен быть числом от 1 до 65535';
+      return;
+    }
+
+    const serverUrl = `http://${ip}:${portNum}`;
+    window.electronAPI.submitServerAddress(serverUrl);
+  }
+
+  connectBtn.addEventListener('click', validateAndSubmit);
+  
+  // Разрешаем отправку по Enter
+  ipInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') validateAndSubmit(); });
+  portInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') validateAndSubmit(); });
+
+  // Загружаем данные после полной загрузки DOM
+  document.addEventListener('DOMContentLoaded', loadSavedAddress);
+</script>
+</body>
+</html>
